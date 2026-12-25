@@ -1,0 +1,28 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install
+      - run: npx cap add android
+      - run: npx cap sync android
+      - run: |
+          cp ikon.xml android/app/src/main/res/drawable/ikon.xml
+          sed -i 's#@mipmap/ic_launcher_round#@drawable/ikon#; s#@mipmap/ic_launcher"#@drawable/ikon"#' android/app/src/main/AndroidManifest.xml
+      - run: chmod +x gradlew && ./gradlew assembleRelease
+        working-directory: android
+      - name: Tanda tangani APK (kunci uji coba)
+        run: |
+          keytool -genkeypair -keystore uji.jks -storepass android -keypass android -alias uji -keyalg RSA -validity 10000 -dname CN=ResepDapur
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner sign --ks uji.jks --ks-pass pass:android --out ResepDapur.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ResepDapur-APK
+          path: ResepDapur.apk
